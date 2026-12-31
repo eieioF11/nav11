@@ -1,0 +1,27 @@
+control_node:
+  ros__parameters:
+    control:
+      tf_frame:
+        map_frame: "map"
+        robot_frame: "base_link"
+      topic_name:
+        odom: "/odom"
+        cmd_vel: "/auto/cmd_vel"
+      control_period: 0.02
+      use_3d: true # true で 3D ユークリッド距離 (x, y, z) によるゴール到達判定を有効化
+      # ドローン向け Z 高度制御 (enable_altitude_control: true で linear.z を出力しホバリング・3D飛行に対応)
+      enable_altitude_control: false
+      default_altitude: 1.2 # [m] 待機・離陸時の目標ホバリング高度
+      min_altitude: 0.4 # [m]
+      max_altitude: 6.0 # [m]
+      altitude_kp: 1.4
+      altitude_kd: 0.35
+      max_vz: 0.8 # [m/s]
+      log_level: "INFO" # TRACE, DEBUG, INFO, WARN, ERROR, CRITICAL, NONE
+      min_vel: [-0.3, 0.0, -1.0]
+      max_vel: [0.3, 0.0, 1.0]
+      goal:
+        pos_range: 0.25 #[m]
+        angle_range: 5.0 #[deg]
+        min_vel_range: 0.2 #[m/s]
+        min_angular_range: 0.2 #[rad/s]
