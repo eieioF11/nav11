@@ -1,0 +1,18 @@
+.history
+.vscode
+build
+install
+log
+data_log
+maps
+rosbags
+*.pyc
+__pycache__/
+
+# External repositories managed via nav11.repos / nav11_sim.repos
+src/ros2_common_tools/
+src/twist_switcher/
+src/mpc_navigation/
+src/simple_localization/
+src/simple_slam/
+src/ign_gazebo_sim/

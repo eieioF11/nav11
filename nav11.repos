@@ -1,0 +1,21 @@
+repositories:
+    src/ros2_common_tools:
+        type: git
+        url: https://github.com/eieioF11/ros2_common_tools
+        version: jazzy
+    src/twist_switcher:
+        type: git
+        url: https://github.com/eieioF11/twist_switcher.git
+        version: main
+    src/mpc_navigation:
+        type: git
+        url: https://github.com/eieioF11/mpc_navigation.git
+        version: devel/v2.0.0
+    src/simple_localization:
+        type: git
+        url: https://github.com/eieioF11/simple_localization.git
+        version: devel
+    src/simple_slam:
+        type: git
+        url: https://github.com/eieioF11/simple_slam.git
+        version: devel

@@ -1,0 +1,186 @@
+x-build-real: &build-real
+  context: .
+  dockerfile: Dockerfile
+  target: real
+  args:
+    ROS_DISTRO: ${ROS_DISTRO:-jazzy}
+    KOIDE3_PPA_DIST: ${KOIDE3_PPA_DIST:-}
+
+x-build-sim: &build-sim
+  context: .
+  dockerfile: Dockerfile
+  target: sim
+  args:
+    ROS_DISTRO: ${ROS_DISTRO:-jazzy}
+    KOIDE3_PPA_DIST: ${KOIDE3_PPA_DIST:-}
+    SIM_ROS_PACKAGES: ${SIM_ROS_PACKAGES:-}
+
+x-common-volumes-real: &volumes-real
+  - ./src:/ros2_ws/src
+  - ws_real_build:/ros2_ws/build
+  - ws_real_install:/ros2_ws/install
+  - ws_real_log:/ros2_ws/log
+  - ./maps:/root/map
+  - ./rosbags:/root/rosbag
+  - ./data_log:/ros2_ws/data_log
+  - /etc/localtime:/etc/localtime:ro
+
+x-common-volumes-sim: &volumes-sim
+  - ./src:/ros2_ws/src
+  - ws_sim_build:/ros2_ws/build
+  - ws_sim_install:/ros2_ws/install
+  - ws_sim_log:/ros2_ws/log
+  - ./maps:/root/map
+  - ./rosbags:/root/rosbag
+  - ./data_log:/ros2_ws/data_log
+  - /tmp/.X11-unix:/tmp/.X11-unix:rw
+  - /etc/localtime:/etc/localtime:ro
+
+x-common-env: &common-env
+  ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+  OMP_WAIT_POLICY: PASSIVE
+  GOMP_SPINCOUNT: "0"
+
+services:
+  # ============================================================================
+  # Real robot services (default profile, target: real)
+  # ============================================================================
+  build:
+    build: *build-real
+    image: nav11:${ROS_DISTRO:-jazzy}-real
+    container_name: nav11_build
+    working_dir: /ros2_ws
+    environment:
+      <<: *common-env
+      CMAKE_BUILD_PARALLEL_LEVEL: ${BUILD_JOBS:-2}
+    volumes: *volumes-real
+    command: >
+      colcon build
+      --symlink-install
+      --parallel-workers ${BUILD_JOBS:-2}
+      --packages-skip ign_gazebo_sim
+      --cmake-args
+        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE:-Release}
+        -DBUILD_TESTING=OFF
+        -DMPC_NAV_BUILD_TESTS=OFF
+        -DSIMPLE_LOC_BUILD_TESTS=OFF
+
+  nav11:
+    build: *build-real
+    image: nav11:${ROS_DISTRO:-jazzy}-real
+    container_name: nav11
+    network_mode: host
+    ipc: host
+    environment: *common-env
+    volumes: *volumes-real
+    command: >
+      ros2 launch nav11_bringup autonomous_navigation.launch.py
+      use_sim:=false
+      mode:=${MODE:-none}
+      frontend:=${FRONTEND:-lio}
+      robot_type:=${ROBOT_TYPE:-ugv}
+      planner_type:=${PLANNER_TYPE:-}
+      planar_mode:=${PLANAR_MODE:-false}
+      points_topic:=${POINTS_TOPIC:-/velodyne_points}
+      imu_topic:=${IMU_TOPIC:-/witmotion/imu}
+      map_path:=${MAP_PATH:-}
+      enable_explorer:=${ENABLE_EXPLORER:-true}
+      explorer_auto_start:=${EXPLORER_AUTO_START:-false}
+      slam_web_port:=${SLAM_WEB_PORT:-8080}
+      nav_web_port:=${NAV_WEB_PORT:-8081}
+      loc_web_port:=${LOC_WEB_PORT:-8082}
+
+  shell:
+    build: *build-real
+    image: nav11:${ROS_DISTRO:-jazzy}-real
+    container_name: nav11_shell
+    network_mode: host
+    ipc: host
+    stdin_open: true
+    tty: true
+    environment: *common-env
+    volumes: *volumes-real
+    command: bash
+
+  # ============================================================================
+  # Simulation services (--profile sim, target: sim)
+  # ============================================================================
+  build-sim:
+    profiles: ["sim"]
+    build: *build-sim
+    image: nav11:${ROS_DISTRO:-jazzy}-sim
+    container_name: nav11_build_sim
+    working_dir: /ros2_ws
+    environment:
+      <<: *common-env
+      CMAKE_BUILD_PARALLEL_LEVEL: ${BUILD_JOBS:-2}
+    volumes: *volumes-sim
+    command: >
+      colcon build
+      --symlink-install
+      --parallel-workers ${BUILD_JOBS:-2}
+      --cmake-args
+        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE:-Release}
+        -DBUILD_TESTING=OFF
+        -DMPC_NAV_BUILD_TESTS=OFF
+        -DSIMPLE_LOC_BUILD_TESTS=OFF
+
+  sim:
+    profiles: ["sim"]
+    build: *build-sim
+    image: nav11:${ROS_DISTRO:-jazzy}-sim
+    container_name: nav11_sim
+    network_mode: host
+    ipc: host
+    environment:
+      <<: *common-env
+      DISPLAY: ${DISPLAY:-:0}
+      QT_X11_NO_MITSHM: "1"
+    volumes: *volumes-sim
+    command: >
+      ros2 launch nav11_bringup autonomous_navigation.launch.py
+      use_sim:=true
+      sim_world:=${SIM_WORLD:-hilly_terrain}
+      mode:=${MODE:-none}
+      frontend:=${FRONTEND:-lio}
+      robot_type:=${ROBOT_TYPE:-}
+      planner_type:=${PLANNER_TYPE:-}
+      headless:=${HEADLESS:-false}
+      use_nvidia_gpu:=${USE_NVIDIA_GPU:-auto}
+      map_path:=${MAP_PATH:-}
+      auto_init_at_origin:=${AUTO_INIT_AT_ORIGIN:-false}
+      enable_explorer:=${ENABLE_EXPLORER:-true}
+      explorer_auto_start:=${EXPLORER_AUTO_START:-false}
+      slam_web_port:=${SLAM_WEB_PORT:-8080}
+      nav_web_port:=${NAV_WEB_PORT:-8081}
+      loc_web_port:=${LOC_WEB_PORT:-8082}
+
+  shell-sim:
+    profiles: ["sim"]
+    build: *build-sim
+    image: nav11:${ROS_DISTRO:-jazzy}-sim
+    container_name: nav11_shell_sim
+    network_mode: host
+    ipc: host
+    stdin_open: true
+    tty: true
+    environment:
+      <<: *common-env
+      DISPLAY: ${DISPLAY:-:0}
+      QT_X11_NO_MITSHM: "1"
+    volumes: *volumes-sim
+    command: bash
+
+volumes:
+  ws_real_build:
+    name: nav11_${ROS_DISTRO:-jazzy}_real_build
+  ws_real_install:
+    name: nav11_${ROS_DISTRO:-jazzy}_real_install
+  ws_real_log:
+    name: nav11_${ROS_DISTRO:-jazzy}_real_log
+  ws_sim_build:
+    name: nav11_${ROS_DISTRO:-jazzy}_sim_build
+  ws_sim_install:
+    name: nav11_${ROS_DISTRO:-jazzy}_sim_install
+  ws_sim_log:
+    name: nav11_${ROS_DISTRO:-jazzy}_sim_log

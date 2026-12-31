@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>nav11_bringup</name>
+  <version>0.1.0</version>
+  <description>Integrated bringup launch files and parameter configurations for nav11 (simple_slam, simple_localization, mpc_navigation, and optional simulation).</description>
+  <maintainer email="eieioeiji0501@gmail.com">f11</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>rclcpp_components</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+
+  <!-- simple_slam -->
+  <exec_depend>simple_slam</exec_depend>
+  <exec_depend>lio_odometry</exec_depend>
+  <exec_depend>scan_matcher</exec_depend>
+  <exec_depend>pose_graph_optimizer</exec_depend>
+  <exec_depend>map_builder</exec_depend>
+  <exec_depend>loop_closure</exec_depend>
+  <exec_depend>slam_explorer</exec_depend>
+
+  <!-- simple_localization -->
+  <exec_depend>simple_localization</exec_depend>
+  <exec_depend>map_localizer</exec_depend>
+  <exec_depend>initial_pose_estimator</exec_depend>
+
+  <!-- mpc_navigation -->
+  <exec_depend>mpc_navigation</exec_depend>
+  <exec_depend>global_path_planner</exec_depend>
+  <exec_depend>sub_goal_generator</exec_depend>
+  <exec_depend>mpc_path_planner</exec_depend>
+  <exec_depend>control</exec_depend>
+  <exec_depend>twist_switcher</exec_depend>
+  <exec_depend>data_logger</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

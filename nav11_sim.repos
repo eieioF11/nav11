@@ -1,0 +1,5 @@
+repositories:
+    src/ign_gazebo_sim:
+        type: git
+        url: https://github.com/eieioF11/ign_gazebo_sim.git
+        version: jazzy

@@ -1,0 +1,78 @@
+frontier_explorer:
+  ros__parameters:
+    frontier_explorer:
+      planning_rate_hz: 1.0
+      auto_start: false         # WebViewer の「探索開始」ボタンまたは /slam_explorer/start で開始
+      return_to_home: true      # 探索完了後にスタート地点へ自動帰還し、SLAM のループ閉じ込みを促進
+      auto_save_map: false      # true にすると帰還・探索完了時に /save_map を自動実行
+
+      tf_frame:
+        map_frame: "map"
+        robot_frame: "base_link"
+
+      topic_name:
+        map: "/map"
+        terrain_cost_map: "/global_path_planning/terrain_cost_map"
+        global_map: "/map_builder/global_map"
+        nav_status: "/mpc_nav/nav_status"
+        goal: "/goal_pose"
+        status: "/slam_explorer/status"
+        markers: "/slam_explorer/frontiers"
+
+      service_name:
+        planner_end: "/planner/end"
+        save_map: "/save_map"
+
+      map:
+        free_threshold: 25          # OccupancyGrid 値がこれ以下を自由空間とする
+        occupied_threshold: 65      # OccupancyGrid 値がこれ以上を障害物とする
+        obstacle_clearance_m: 0.60  # 障害物からの安全離隔 [m]
+
+      terrain:
+        use_terrain_cost_map: true  # mpc_navigation の 2.5D 地形コストマップを統合評価
+        max_terrain_cost: 80        # これ以上の地形コスト(急斜面・段差・障害物)を除外
+        elevation_grid_res: 0.5     # 3D 地図からゴール Z 標高を推定するグリッド解像度 [m]
+        max_elevation_jump: 2.0     # ロボット現在 Z からの許容標高差クランプ [m]
+
+      frontier:
+        min_cells: 6                # フロンティアクラスタの最小セル数
+        min_length_m: 0.70          # フロンティアクラスタの最小幅 [m] (木の影等の小ノイズ除外)
+        max_cluster_diameter_m: 4.5 # 巨大フロンティアの分割上限サイズ [m]
+        min_goal_distance_m: 1.80   # 近すぎる候補を除外して細かい往復を防止 [m]
+        max_exploration_radius: 0.0 # スタート地点からの最大探索半径 [m] (0.0 で無制限)
+        require_reachability_bfs: true # ロボットから自由/走行可能空間で連結なフロンティアのみ採用
+        goal_standoff_m: 0.50       # 未知領域境界から既知自由空間側へ引き戻す安全距離 [m]
+        info_gain_radius_m: 3.0     # 候補周辺の実未知面積を計測する半径 [m]
+        min_unknown_area_m2: 4.0    # この未知面積 [m^2] 未満のスキャン抜け・小穴を除外
+
+      visited:
+        record_step_m: 1.0          # ロボット通過履歴の記録間隔 [m]
+        exclusion_radius_m: 2.2     # 既訪問地点からこの半径内のフロンティアを除外 (ピンポン防止) [m]
+        penalty_radius_m: 5.0       # 既訪問地点からこの半径内はスコア減点 [m]
+
+      score:
+        weight_info: 3.0            # 実未知面積 sqrt(unknown_area_m2) の重み
+        weight_distance: 0.35       # BFS 実経路距離ペナルティ [/m]
+        weight_heading: 1.6         # 進行方向・直近移動モメンタムとの一致度ボーナス
+        weight_terrain: 1.5         # 2.5D 地形コストペナルティ
+        weight_visited: 3.5         # 既訪問エリア近接ペナルティ
+        weight_hysteresis: 1.5      # 進行中ゴール付近を維持するヒステリシスボーナス
+        hysteresis_radius_m: 2.0    # ヒステリシス適用半径 [m]
+
+      progress:
+        goal_reached_radius_m: 1.1  # フロンティア到達判定半径 [m]
+        home_reached_radius_m: 0.90 # スタート地点帰還完了判定半径 [m]
+        goal_timeout_sec: 45.0      # 単一フロンティアへの最大許容時間 [s]
+        home_timeout_sec: 90.0      # 帰還時の最大許容時間 [s]
+        progress_timeout_sec: 12.0  # スタック検知時間ウィンドウ [s]
+        min_progress_m: 0.30        # スタック判定をリセットする最小移動距離 [m]
+        blacklist_radius_m: 1.8     # 到達不能ゴールの除外半径 [m]
+        blacklist_expiry_sec: 180.0 # ブラックリスト失効時間 [s] (0 で永続)
+        no_frontier_confirm_count: 3 # 連続何回フロンティア無しで探索完了とみなすか
+        enable_early_replan: true   # ゴール周辺の未知面積が十分減ったら次へ滑らかに遷移
+        early_replan_min_unknown_m2: 2.5 # 早期遷移の未知面積閾値 [m^2]
+
+      init:
+        enable_initial_kick: true   # /map 未生成時に短距離移動ゴールを送って初回キーフレーム生成を促す
+        initial_map_wait_sec: 3.0   # 初回 /map 待機時間 [s]
+        initial_kick_distance_m: 0.8 # 初回キックの前進距離 [m]
