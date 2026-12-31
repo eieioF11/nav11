@@ -16,6 +16,7 @@ nav11/
 ├── ros_entrypoint.sh            # コンテナエントリポイント
 └── src/
     ├── nav11_bringup/           # 統合 launch・パラメータ管理パッケージ (Git 管理対象)
+    ├── slam_explorer/           # simple_slam 用 2D/2.5D 自動探索プラグイン (Git 管理対象)
     │   ├── config/
     │   │   ├── nav/             # mpc_navigation / twist_switcher パラメータ
     │   │   ├── slam/            # simple_slam 実機パラメータ
@@ -48,7 +49,24 @@ nav11/
 ./update.sh --sim
 ```
 
-> ホストに ROS 2 Jazzy が入っていない場合、`update.sh` はホスト側の `rosdep` を自動でスキップします。
+> ホストに指定した ROS 2 ディストリビューションが入っていない場合、`update.sh` はホスト側の `rosdep` を自動でスキップします。
+
+### ROS 2 ディストリビューションの切り替え（Jazzy 以外を使う場合）
+
+デフォルトは `ROS_DISTRO=jazzy` です。Humble / Kilted など別の ROS 2 ディストリビューションを使う場合は `ROS_DISTRO`（または `--distro`）を指定します。
+
+```bash
+# ワークスペース同期 (nav11.<distro>.repos や repos/nav11.<distro>.repos があれば優先読み込み、無ければ nav11.repos を使用)
+./update.sh --sim --distro humble
+
+# Docker ビルド & 実行 (イメージ名・ビルドボリュームも自動で distro ごとに分離されます)
+ROS_DISTRO=humble docker compose run --rm build
+ROS_DISTRO=humble docker compose up nav11
+
+# シミュレーション (Humble 等で Gazebo パッケージ名が異なる場合は SIM_ROS_PACKAGES で上書き可能)
+ROS_DISTRO=humble docker compose --profile sim run --rm build-sim
+ROS_DISTRO=humble docker compose --profile sim up sim
+```
 
 ---
 
@@ -231,3 +249,46 @@ docker compose --profile sim down -v
 | `points_topic` | 自動 | 実機: `/velodyne_points`, シム: `/sim/lidar/points` |
 | `imu_topic` | 自動 | 実機: `/witmotion/imu`, シム: `/imu` |
 | `map_path` | `""` | Localization 用の事前地図 (`.pcd` またはディレクトリ) |
+| `enable_explorer` | `true` | `true` で `slam_explorer` プラグインを `simple_slam_container` に待機ロードし、Web Viewer 上部に「探索開始 / 探索停止」ボタンを表示 |
+| `explorer_auto_start` | `false` | `true` にすると SLAM 起動と同時に探索を自動開始（`false` の場合は Web Viewer の「探索開始」ボタン押下で開始） |
+| `explorer_return_to_home` | `true` | 探索完了後にスタート地点へ自動帰還し、ループ閉じ込みを促進 |
+| `explorer_auto_save_map` | `false` | 探索・帰還完了時に `/save_map` を自動実行 |
+
+---
+
+## 6. 自動探索マッピング (`slam_explorer` プラグイン)
+
+`slam_explorer` は `simple_slam` の `component_container_mt` にプラグイン (`slam_explorer::FrontierExplorer`) として着脱でき、`mpc_navigation` と連携して未知領域（フロンティア）を自律探索・自動地図生成します。探索完了後はスタート地点へ自動帰還してループ閉じ込みを促進します。
+
+### 起動方法
+
+#### A. Web Viewer (:8080) からボタンで探索開始・停止（おすすめ）
+
+1. 通常通りシステムを起動し、`simple_slam` Web Viewer (`http://localhost:8080`) を開く
+2. 画面上部の **`SLAM`** ボタン → `slam.launch.py` を **`Start SLAM`**（`slam_explorer` プラグインが待機状態でロードされます）
+3. 画面上部に自動で現れる **`探索開始`** ボタンを押すと自動探索マッピングを開始（探索中は **`探索停止 (探索中)`** ボタンでいつでも即停止、**`⌂ 帰還`** ボタンでスタート地点へ帰還可能）
+   - ※ 起動と同時に探索を開始したい場合は `slam_auto_explore.launch.py` を選んで起動することもできます。
+
+#### B. コマンドラインから起動
+
+```bash
+# ホスト環境: シミュレーション + SLAM + 自動探索プラグインを一括起動
+ros2 launch nav11_bringup autonomous_navigation.launch.py \
+  use_sim:=true sim_world:=hilly_terrain mode:=slam enable_explorer:=true
+
+# Docker 環境:
+SIM_WORLD=hilly_terrain MODE=slam ENABLE_EXPLORER=true docker compose --profile sim up sim
+
+# すでに起動している simple_slam_container に後からプラグインを動的ロードする場合
+ros2 launch slam_explorer slam_explorer.launch.py \
+  load_into_container:=true target_container:=/simple_slam_container use_sim_time:=true
+```
+
+### 実行中の操作（ROS 2 サービス）
+
+```bash
+ros2 service call /slam_explorer/start std_srvs/srv/Trigger "{}"        # 開始 / 再開
+ros2 service call /slam_explorer/pause std_srvs/srv/Trigger "{}"        # 一時停止
+ros2 service call /slam_explorer/return_home std_srvs/srv/Trigger "{}"  # 手動でスタート地点へ帰還
+ros2 service call /slam_explorer/stop std_srvs/srv/Trigger "{}"         # 停止 & リセット
+```

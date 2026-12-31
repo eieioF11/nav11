@@ -52,6 +52,10 @@ def launch_setup(context, *args, **kwargs):
 
     map_path = LaunchConfiguration('map_path').perform(context).strip()
     auto_init_at_origin = LaunchConfiguration('auto_init_at_origin').perform(context).strip().lower()
+    enable_explorer = LaunchConfiguration('enable_explorer').perform(context).strip().lower()
+    explorer_auto_start = LaunchConfiguration('explorer_auto_start').perform(context).strip().lower()
+    explorer_return_to_home = LaunchConfiguration('explorer_return_to_home').perform(context).strip().lower()
+    explorer_auto_save_map = LaunchConfiguration('explorer_auto_save_map').perform(context).strip().lower()
 
     web_host = LaunchConfiguration('web_host').perform(context)
     slam_web_port = int(LaunchConfiguration('slam_web_port').perform(context))
@@ -77,7 +81,7 @@ def launch_setup(context, *args, **kwargs):
     else:
         slam_cfg_dir = os.path.join(bringup_share, 'config', 'slam')
 
-    slam_launch_file = 'slam.launch.py'
+    slam_launch_file = 'slam_auto_explore.launch.py' if (_as_bool(enable_explorer) and _as_bool(explorer_auto_start)) else 'slam.launch.py'
     loc_launch_file = 'localization.launch.py'
 
     slam_args = [
@@ -87,6 +91,10 @@ def launch_setup(context, *args, **kwargs):
         f'points_topic:={points_topic}',
         f'imu_topic:={imu_topic}',
         f'config_dir:={slam_cfg_dir}',
+        f'enable_explorer:={enable_explorer}',
+        f'explorer_auto_start:={explorer_auto_start}',
+        f'explorer_return_to_home:={explorer_return_to_home}',
+        f'explorer_auto_save_map:={explorer_auto_save_map}',
     ]
     if use_sim:
         slam_args.append(f'sim_world:={sim_world}')
@@ -304,6 +312,14 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument('map_path', default_value=''),
         DeclareLaunchArgument('auto_init_at_origin', default_value='false'),
+        DeclareLaunchArgument(
+            'enable_explorer',
+            default_value='true',
+            description='Enable slam_explorer autonomous mapping plugin inside simple_slam_container (starts in idle standby unless explorer_auto_start:=true).',
+        ),
+        DeclareLaunchArgument('explorer_auto_start', default_value='false'),
+        DeclareLaunchArgument('explorer_return_to_home', default_value='true'),
+        DeclareLaunchArgument('explorer_auto_save_map', default_value='false'),
         DeclareLaunchArgument('web_host', default_value='0.0.0.0'),
         DeclareLaunchArgument('slam_web_port', default_value='8080'),
         DeclareLaunchArgument('nav_web_port', default_value='8081'),

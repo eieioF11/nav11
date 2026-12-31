@@ -1,28 +1,37 @@
 # syntax=docker/dockerfile:1
 
+ARG ROS_DISTRO=jazzy
+
 # ==============================================================================
 # Stage 1: Real robot / common workspace environment (no Gazebo / GUI deps)
 #   - Source code is NOT cloned or built inside this image.
 #   - Mount host ./src to /ros2_ws/src and run colcon build via docker compose.
 # ==============================================================================
-FROM ros:jazzy-ros-core AS real
+FROM ros:${ROS_DISTRO}-ros-core AS real
+
+ARG ROS_DISTRO=jazzy
+ARG KOIDE3_PPA_DIST=""
 
 ENV DEBIAN_FRONTEND=noninteractive
-ENV ROS_DISTRO=jazzy
+ENV ROS_DISTRO=${ROS_DISTRO}
 ENV ROS_WS=/ros2_ws
 
-# 1. Add koide3 PPA for prebuilt GTSAM without TBB (amd64 & arm64)
+# 1. Add koide3 PPA for prebuilt GTSAM without TBB (auto-detects ubuntu2204 / ubuntu2404)
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
       curl \
       gnupg \
-    && curl -fsSL https://koide3.github.io/ppa/ubuntu2404/KEY.gpg \
+    && PPA_DIST="${KOIDE3_PPA_DIST}" \
+    && if [ -z "${PPA_DIST}" ]; then \
+         PPA_DIST="ubuntu$(. /etc/os-release && echo "${VERSION_ID}" | tr -d '.')"; \
+       fi \
+    && curl -fsSL "https://koide3.github.io/ppa/${PPA_DIST}/KEY.gpg" \
       | gpg --dearmor -o /usr/share/keyrings/koide3-ppa.gpg \
-    && echo "deb [signed-by=/usr/share/keyrings/koide3-ppa.gpg] https://koide3.github.io/ppa/ubuntu2404 ./" \
+    && echo "deb [signed-by=/usr/share/keyrings/koide3-ppa.gpg] https://koide3.github.io/ppa/${PPA_DIST} ./" \
       > /etc/apt/sources.list.d/koide3-ppa.list \
     && rm -rf /var/lib/apt/lists/*
 
-# 2. Install build tools, C++ libraries, and ROS 2 Jazzy dependencies for
+# 2. Install build tools, C++ libraries, and ROS 2 dependencies for
 #    ros2_common_tools, twist_switcher, simple_slam, simple_localization,
 #    mpc_navigation, and nav11_bringup
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -48,38 +57,38 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libboost-timer-dev \
       libboost-chrono-dev \
       libboost-regex-dev \
-      ros-jazzy-ament-cmake-auto \
-      ros-jazzy-ament-index-cpp \
-      ros-jazzy-rclcpp \
-      ros-jazzy-rclcpp-components \
-      ros-jazzy-rclpy \
-      ros-jazzy-rosidl-default-generators \
-      ros-jazzy-rosidl-default-runtime \
-      ros-jazzy-std-msgs \
-      ros-jazzy-std-srvs \
-      ros-jazzy-geometry-msgs \
-      ros-jazzy-nav-msgs \
-      ros-jazzy-sensor-msgs \
-      ros-jazzy-visualization-msgs \
-      ros-jazzy-diagnostic-msgs \
-      ros-jazzy-tf2 \
-      ros-jazzy-tf2-ros \
-      ros-jazzy-tf2-eigen \
-      ros-jazzy-tf2-geometry-msgs \
-      ros-jazzy-laser-geometry \
-      ros-jazzy-message-filters \
-      ros-jazzy-pcl-conversions \
-      ros-jazzy-rosbag2 \
-      ros-jazzy-ros2bag \
-      ros-jazzy-launch-ros \
-      ros-jazzy-ros2cli \
-      ros-jazzy-ros2launch \
-      ros-jazzy-ros2topic \
-      ros-jazzy-ros2service \
-      ros-jazzy-ros2param \
-      ros-jazzy-ros2node \
-      ros-jazzy-ros2pkg \
-      ros-jazzy-ros2run \
+      ros-${ROS_DISTRO}-ament-cmake-auto \
+      ros-${ROS_DISTRO}-ament-index-cpp \
+      ros-${ROS_DISTRO}-rclcpp \
+      ros-${ROS_DISTRO}-rclcpp-components \
+      ros-${ROS_DISTRO}-rclpy \
+      ros-${ROS_DISTRO}-rosidl-default-generators \
+      ros-${ROS_DISTRO}-rosidl-default-runtime \
+      ros-${ROS_DISTRO}-std-msgs \
+      ros-${ROS_DISTRO}-std-srvs \
+      ros-${ROS_DISTRO}-geometry-msgs \
+      ros-${ROS_DISTRO}-nav-msgs \
+      ros-${ROS_DISTRO}-sensor-msgs \
+      ros-${ROS_DISTRO}-visualization-msgs \
+      ros-${ROS_DISTRO}-diagnostic-msgs \
+      ros-${ROS_DISTRO}-tf2 \
+      ros-${ROS_DISTRO}-tf2-ros \
+      ros-${ROS_DISTRO}-tf2-eigen \
+      ros-${ROS_DISTRO}-tf2-geometry-msgs \
+      ros-${ROS_DISTRO}-laser-geometry \
+      ros-${ROS_DISTRO}-message-filters \
+      ros-${ROS_DISTRO}-pcl-conversions \
+      ros-${ROS_DISTRO}-rosbag2 \
+      ros-${ROS_DISTRO}-ros2bag \
+      ros-${ROS_DISTRO}-launch-ros \
+      ros-${ROS_DISTRO}-ros2cli \
+      ros-${ROS_DISTRO}-ros2launch \
+      ros-${ROS_DISTRO}-ros2topic \
+      ros-${ROS_DISTRO}-ros2service \
+      ros-${ROS_DISTRO}-ros2param \
+      ros-${ROS_DISTRO}-ros2node \
+      ros-${ROS_DISTRO}-ros2pkg \
+      ros-${ROS_DISTRO}-ros2run \
     && ldconfig \
     && rm -rf /var/lib/apt/lists/*
 
@@ -101,14 +110,17 @@ ENTRYPOINT ["/ros_entrypoint.sh"]
 CMD ["ros2", "launch", "nav11_bringup", "autonomous_navigation.launch.py", "use_sim:=false"]
 
 # ==============================================================================
-# Stage 2: Simulation environment (adds Gazebo Harmonic, ros_gz, RViz2, OpenGL)
+# Stage 2: Simulation environment (adds Gazebo, ros_gz, RViz2, OpenGL)
 # ==============================================================================
 FROM real AS sim
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      ros-jazzy-ros-gz-sim \
-      ros-jazzy-ros-gz-bridge \
-      ros-jazzy-rviz2 \
+ARG ROS_DISTRO=jazzy
+ARG SIM_ROS_PACKAGES=""
+
+RUN apt-get update \
+    && SIM_PKGS="${SIM_ROS_PACKAGES:-ros-${ROS_DISTRO}-ros-gz-sim ros-${ROS_DISTRO}-ros-gz-bridge ros-${ROS_DISTRO}-rviz2}" \
+    && apt-get install -y --no-install-recommends \
+      ${SIM_PKGS} \
       libgl1 \
       libglx-mesa0 \
       libegl1 \

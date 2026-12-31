@@ -2,11 +2,18 @@ x-build-real: &build-real
   context: .
   dockerfile: Dockerfile
   target: real
+  args:
+    ROS_DISTRO: ${ROS_DISTRO:-jazzy}
+    KOIDE3_PPA_DIST: ${KOIDE3_PPA_DIST:-}
 
 x-build-sim: &build-sim
   context: .
   dockerfile: Dockerfile
   target: sim
+  args:
+    ROS_DISTRO: ${ROS_DISTRO:-jazzy}
+    KOIDE3_PPA_DIST: ${KOIDE3_PPA_DIST:-}
+    SIM_ROS_PACKAGES: ${SIM_ROS_PACKAGES:-}
 
 x-common-volumes-real: &volumes-real
   - ./src:/ros2_ws/src
@@ -40,7 +47,7 @@ services:
   # ============================================================================
   build:
     build: *build-real
-    image: nav11:real
+    image: nav11:${ROS_DISTRO:-jazzy}-real
     container_name: nav11_build
     working_dir: /ros2_ws
     environment:
@@ -60,7 +67,7 @@ services:
 
   nav11:
     build: *build-real
-    image: nav11:real
+    image: nav11:${ROS_DISTRO:-jazzy}-real
     container_name: nav11
     network_mode: host
     ipc: host
@@ -77,13 +84,15 @@ services:
       points_topic:=${POINTS_TOPIC:-/velodyne_points}
       imu_topic:=${IMU_TOPIC:-/witmotion/imu}
       map_path:=${MAP_PATH:-}
+      enable_explorer:=${ENABLE_EXPLORER:-true}
+      explorer_auto_start:=${EXPLORER_AUTO_START:-false}
       slam_web_port:=${SLAM_WEB_PORT:-8080}
       nav_web_port:=${NAV_WEB_PORT:-8081}
       loc_web_port:=${LOC_WEB_PORT:-8082}
 
   shell:
     build: *build-real
-    image: nav11:real
+    image: nav11:${ROS_DISTRO:-jazzy}-real
     container_name: nav11_shell
     network_mode: host
     ipc: host
@@ -99,7 +108,7 @@ services:
   build-sim:
     profiles: ["sim"]
     build: *build-sim
-    image: nav11:sim
+    image: nav11:${ROS_DISTRO:-jazzy}-sim
     container_name: nav11_build_sim
     working_dir: /ros2_ws
     environment:
@@ -119,7 +128,7 @@ services:
   sim:
     profiles: ["sim"]
     build: *build-sim
-    image: nav11:sim
+    image: nav11:${ROS_DISTRO:-jazzy}-sim
     container_name: nav11_sim
     network_mode: host
     ipc: host
@@ -140,6 +149,8 @@ services:
       use_nvidia_gpu:=${USE_NVIDIA_GPU:-auto}
       map_path:=${MAP_PATH:-}
       auto_init_at_origin:=${AUTO_INIT_AT_ORIGIN:-false}
+      enable_explorer:=${ENABLE_EXPLORER:-true}
+      explorer_auto_start:=${EXPLORER_AUTO_START:-false}
       slam_web_port:=${SLAM_WEB_PORT:-8080}
       nav_web_port:=${NAV_WEB_PORT:-8081}
       loc_web_port:=${LOC_WEB_PORT:-8082}
@@ -147,7 +158,7 @@ services:
   shell-sim:
     profiles: ["sim"]
     build: *build-sim
-    image: nav11:sim
+    image: nav11:${ROS_DISTRO:-jazzy}-sim
     container_name: nav11_shell_sim
     network_mode: host
     ipc: host
@@ -162,8 +173,14 @@ services:
 
 volumes:
   ws_real_build:
+    name: nav11_${ROS_DISTRO:-jazzy}_real_build
   ws_real_install:
+    name: nav11_${ROS_DISTRO:-jazzy}_real_install
   ws_real_log:
+    name: nav11_${ROS_DISTRO:-jazzy}_real_log
   ws_sim_build:
+    name: nav11_${ROS_DISTRO:-jazzy}_sim_build
   ws_sim_install:
+    name: nav11_${ROS_DISTRO:-jazzy}_sim_install
   ws_sim_log:
+    name: nav11_${ROS_DISTRO:-jazzy}_sim_log

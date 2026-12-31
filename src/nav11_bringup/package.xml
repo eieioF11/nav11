@@ -22,6 +22,7 @@
   <exec_depend>pose_graph_optimizer</exec_depend>
   <exec_depend>map_builder</exec_depend>
   <exec_depend>loop_closure</exec_depend>
+  <exec_depend>slam_explorer</exec_depend>
 
   <!-- simple_localization -->
   <exec_depend>simple_localization</exec_depend>

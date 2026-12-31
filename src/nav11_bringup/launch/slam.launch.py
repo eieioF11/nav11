@@ -48,6 +48,12 @@ def launch_setup(context, *args, **kwargs):
     imu_topic = LaunchConfiguration('imu_topic').perform(context).strip()
     config_dir = LaunchConfiguration('config_dir').perform(context).strip()
 
+    enable_explorer = _as_bool(LaunchConfiguration('enable_explorer').perform(context))
+    explorer_auto_start = _as_bool(LaunchConfiguration('explorer_auto_start').perform(context))
+    explorer_return_to_home = _as_bool(LaunchConfiguration('explorer_return_to_home').perform(context))
+    explorer_auto_save_map = _as_bool(LaunchConfiguration('explorer_auto_save_map').perform(context))
+    explorer_param_file = LaunchConfiguration('explorer_param_file').perform(context).strip()
+
     if not config_dir:
         config_dir = os.path.join(bringup_share, 'config', 'slam_sim' if use_sim_time else 'slam')
 
@@ -135,6 +141,35 @@ def launch_setup(context, *args, **kwargs):
         ),
     ])
 
+    if enable_explorer:
+        if not explorer_param_file:
+            cand = os.path.join(config_dir, 'frontier_explorer_param.yaml')
+            if os.path.isfile(cand):
+                explorer_param_file = cand
+            else:
+                explorer_param_file = os.path.join(
+                    get_package_share_directory('slam_explorer'),
+                    'config',
+                    'frontier_explorer_param.yaml',
+                )
+        nodes.append(
+            ComposableNode(
+                package='slam_explorer',
+                plugin='slam_explorer::FrontierExplorer',
+                name='frontier_explorer',
+                parameters=[
+                    explorer_param_file,
+                    {
+                        'use_sim_time': use_sim_time,
+                        'frontier_explorer.auto_start': explorer_auto_start,
+                        'frontier_explorer.return_to_home': explorer_return_to_home,
+                        'frontier_explorer.auto_save_map': explorer_auto_save_map,
+                    },
+                ],
+                extra_arguments=[{'use_intra_process_comms': True}],
+            )
+        )
+
     ros_distro = os.environ.get('ROS_DISTRO', '')
     events_cbg_bin = f'/opt/ros/{ros_distro}/lib/rclcpp_components/component_container_events_cbg'
     container_exec = 'component_container_events_cbg' if os.path.exists(events_cbg_bin) else 'component_container_mt'
@@ -178,5 +213,14 @@ def generate_launch_description():
             default_value='',
             description='SLAM YAML directory (defaults to nav11_bringup/config/slam or slam_sim).',
         ),
+        DeclareLaunchArgument(
+            'enable_explorer',
+            default_value='true',
+            description='Load slam_explorer::FrontierExplorer plugin into simple_slam_container for autonomous mapping.',
+        ),
+        DeclareLaunchArgument('explorer_auto_start', default_value='false'),
+        DeclareLaunchArgument('explorer_return_to_home', default_value='true'),
+        DeclareLaunchArgument('explorer_auto_save_map', default_value='false'),
+        DeclareLaunchArgument('explorer_param_file', default_value=''),
         OpaqueFunction(function=launch_setup),
     ])

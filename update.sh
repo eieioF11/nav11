@@ -16,19 +16,41 @@ Usage: ./update.sh [OPTIONS]
 Configure and update the nav11 ROS 2 workspace repositories.
 
 Options:
-  --real          Setup for real robot (default). Imports nav11.repos only.
-                  If src/ign_gazebo_sim already exists, adds COLCON_IGNORE to skip building it.
-  --sim           Setup for simulation. Imports nav11.repos and nav11_sim.repos (ign_gazebo_sim).
-  --clean-sim     Remove src/ign_gazebo_sim when running in --real mode.
-  --rosdep        Run apt/rosdep dependency installation on host.
-  --skip-rosdep   Skip host rosdep installation (useful when building inside Docker).
-  -h, --help      Show this help message.
+  --real            Setup for real robot (default). Imports core repos only.
+                    If src/ign_gazebo_sim already exists, adds COLCON_IGNORE to skip building it.
+  --sim             Setup for simulation. Imports core and simulation repos (ign_gazebo_sim).
+  --distro <name>   Target ROS 2 distro (default: $ROS_DISTRO or jazzy).
+                    Looks for repos/nav11.<distro>.repos -> nav11.<distro>.repos -> nav11.repos
+                    (and similarly for nav11_sim.*.repos).
+  --clean-sim       Remove src/ign_gazebo_sim when running in --real mode.
+  --rosdep          Run apt/rosdep dependency installation on host.
+  --skip-rosdep     Skip host rosdep installation (useful when building inside Docker).
+  -h, --help        Show this help message.
 
 Examples:
   ./update.sh --real
   ./update.sh --sim
+  ./update.sh --sim --distro humble
   ./update.sh --sim --skip-rosdep
 EOF
+}
+
+resolve_repos_file() {
+  local base="$1"
+  local distro="$2"
+  local candidates=(
+    "repos/${base}.${distro}.repos"
+    "${base}.${distro}.repos"
+    "${base}.repos"
+  )
+  for f in "${candidates[@]}"; do
+    if [[ -f "${f}" ]]; then
+      echo "${f}"
+      return 0
+    fi
+  done
+  echo "Error: Could not find repos file for '${base}' (distro='${distro}')." >&2
+  return 1
 }
 
 while [[ $# -gt 0 ]]; do
@@ -40,6 +62,14 @@ while [[ $# -gt 0 ]]; do
     --sim)
       MODE="sim"
       shift
+      ;;
+    --distro)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --distro requires a value (e.g. jazzy, humble, kilted)." >&2
+        exit 1
+      fi
+      ROS_DISTRO_NAME="$2"
+      shift 2
       ;;
     --clean-sim)
       CLEAN_SIM=true
@@ -67,13 +97,16 @@ done
 
 mkdir -p src
 
-echo "[nav11] Mode: ${MODE}"
-echo "[nav11] Importing core repositories from nav11.repos..."
-vcs import --recursive < nav11.repos
+CORE_REPOS_FILE="$(resolve_repos_file nav11 "${ROS_DISTRO_NAME}")"
+
+echo "[nav11] Mode: ${MODE} | ROS_DISTRO: ${ROS_DISTRO_NAME}"
+echo "[nav11] Importing core repositories from ${CORE_REPOS_FILE}..."
+vcs import --recursive < "${CORE_REPOS_FILE}"
 
 if [[ "${MODE}" == "sim" ]]; then
-  echo "[nav11] Importing simulation repositories from nav11_sim.repos..."
-  vcs import --recursive < nav11_sim.repos
+  SIM_REPOS_FILE="$(resolve_repos_file nav11_sim "${ROS_DISTRO_NAME}")"
+  echo "[nav11] Importing simulation repositories from ${SIM_REPOS_FILE}..."
+  vcs import --recursive < "${SIM_REPOS_FILE}"
   rm -f src/ign_gazebo_sim/COLCON_IGNORE
 else
   if [[ -d "src/ign_gazebo_sim" ]]; then
@@ -114,4 +147,4 @@ if [[ "${RUN_ROSDEP}" == "yes" ]]; then
   rosdep install -yi --rosdistro "${ROS_DISTRO_NAME}" --from-paths src --ignore-src
 fi
 
-echo "[nav11] Workspace setup complete (mode=${MODE})."
+echo "[nav11] Workspace setup complete (mode=${MODE}, distro=${ROS_DISTRO_NAME})."
