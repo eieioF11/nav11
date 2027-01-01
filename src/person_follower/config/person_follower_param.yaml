@@ -1,0 +1,51 @@
+/**:
+  ros__parameters:
+    robot_frame: "base_link"
+    image_topic: "/camera/image_raw"
+    camera_info_topic: "/camera/camera_info"
+    target_topic: "/person_follower/target_pose"
+    debug_image_topic: "/person_follower/debug_image"
+    marker_topic: "/person_follower/markers"
+    status_topic: "/person_follower/status"
+    planner_end_service: "/planner/end"
+    twist_switch_topic: "/twist_bridge/switch"
+    auto_cmd_vel_topic: "/auto/cmd_vel"
+
+    auto_start: true
+    publish_debug_image: true
+    process_rate_hz: 12.0
+    lost_coast_sec: 1.2         # 一時見失い時にカルマン予測へ追従継続する時間 [s]
+    lost_stop_sec: 2.5          # この時間以上見失ったら安全停止 (/planner/end) [s]
+    default_hfov_deg: 70.0      # CameraInfo 未受信時のフォールバック水平画角 [deg]
+
+    detector:
+      backend: "auto"           # "auto" (ONNXあればYOLO, 無ければHOG) | "onnx_yolo" | "hog" | "sim_color"
+      onnx_model_path: ""       # 実機で高精度検出したい場合は YOLOv8n/v11n の .onnx パスを指定
+      conf_threshold: 0.42
+      nms_iou_threshold: 0.45
+      input_size: 640
+      min_box_height_px: 38
+      hog_scale: 1.05
+      hog_hit_threshold: 0.0
+      enable_sim_color_fallback: false  # シミュレーション起動時は launch 側で true に上書き
+
+    tracker:
+      max_missed_frames: 20     # トラック保持フレーム数
+      min_hits_to_lock: 3       # ターゲットロック確定に必要な連続検出回数
+      match_cost_threshold: 0.72
+      reid_weight: 0.35         # 胴体 HSV 外観特徴 (Re-ID) の重み
+      reid_reacquire_thresh: 0.38
+
+    estimator:
+      person_height_m: 1.72     # 単眼距離推定に用いる人物身長 [m]
+      camera_x_m: 0.26          # base_link からカメラへの前方オフセット [m]
+      camera_y_m: 0.0           # base_link からカメラへの左オフセット [m]
+      camera_z_m: 0.45          # 地面からのカメラ高さ [m]
+      camera_pitch_rad: -0.06   # カメラのピッチ角 (負でやや上向き) [rad]
+      min_range_m: 0.6
+      max_range_m: 10.0
+      follow_distance_m: 1.7    # 人との目標追従距離 [m] (人自身の障害物インフレーション外側に配置)
+      stop_deadband_m: 0.30     # 目標距離付近の停止デッドバンド [m]
+      turn_in_place_angle_rad: 0.26  # 近距離時にその場旋回で正面追従する角度閾値 [rad]
+      max_goal_step_m: 4.0      # ローカル MPC に渡す最大目標距離 [m]
+      smoothing_alpha: 0.35     # 推定位置の指数平滑化係数

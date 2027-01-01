@@ -41,6 +41,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       python3-colcon-common-extensions \
       python3-rosdep \
       python3-vcstool \
+      python3-numpy \
+      python3-opencv \
       libomp-dev \
       libeigen3-dev \
       libmetis-dev \

@@ -44,11 +44,18 @@ def launch_setup(context, *args, **kwargs):
     web_host = LaunchConfiguration('web_host').perform(context)
     rosbag_dir = LaunchConfiguration('rosbag_dir').perform(context)
     data_log_dir = LaunchConfiguration('data_log_dir').perform(context) or os.path.join(ws_dir, 'data_log')
+    plugins_config = LaunchConfiguration('plugins_config').perform(context).strip()
+    if not plugins_config:
+        default_plugins = os.path.join(bringup_share, 'config', 'plugins.json')
+        if os.path.isfile(default_plugins):
+            plugins_config = default_plugins
+    local_follow_mode = _as_bool(LaunchConfiguration('local_follow_mode').perform(context))
+    odom_topic = LaunchConfiguration('odom_topic').perform(context).strip() or '/odom'
 
     mpc_override = {
         'use_sim_time': use_sim_time,
         'mpc_path_planner.topic_name.pointcloud': pointcloud_topic,
-        'mpc_path_planner.topic_name.map_pointcloud': map_pointcloud_topic,
+        'mpc_path_planner.topic_name.map_pointcloud': '' if local_follow_mode else map_pointcloud_topic,
         'mpc_path_planner.terrain.planar_mode': planar_mode,
     }
     if planner_type:
@@ -79,11 +86,41 @@ def launch_setup(context, *args, **kwargs):
         'web_viewer.config_dir': config_dir,
         'web_viewer.default_rosbag_dir': rosbag_dir,
         'web_viewer.default_data_log_dir': data_log_dir,
+        'web_viewer.plugins_config': plugins_config,
         'web_viewer.topic_name.pointcloud': pointcloud_topic,
-        'web_viewer.topic_name.map_pointcloud': map_pointcloud_topic,
+        'web_viewer.topic_name.map_pointcloud': '' if local_follow_mode else map_pointcloud_topic,
         'web_viewer.terrain.enable': True,
         'web_viewer.terrain.planar_mode': planar_mode,
     }
+
+    if local_follow_mode:
+        # Local base_link MPC mode: obstacle-avoiding person following without requiring SLAM/Localization
+        mpc_override.update({
+            'mpc_path_planner.use_sub_goal': False,
+            'mpc_path_planner.tf_frame.map_frame': 'base_link',
+            'mpc_path_planner.tf_frame.robot_frame': 'base_link',
+            'mpc_path_planner.topic_name.target': '/person_follower/target_pose',
+            'mpc_path_planner.topic_name.odom': odom_topic,
+            'mpc_path_planner.min_vel': [-0.20, 0.0, -1.2],
+            'mpc_path_planner.max_vel': [0.55, 0.0, 1.2],
+            'mpc_path_planner.terrain.resolution': 0.10,
+            'mpc_path_planner.terrain.width': 14.0,
+            'mpc_path_planner.terrain.height': 14.0,
+            'mpc_path_planner.terrain.inflation_radius': 0.38,
+        })
+        control_override.update({
+            'control.tf_frame.map_frame': 'base_link',
+            'control.tf_frame.robot_frame': 'base_link',
+            'control.topic_name.odom': odom_topic,
+            'control.use_3d': False,
+            'control.min_vel': [-0.20, 0.0, -1.2],
+            'control.max_vel': [0.55, 0.0, 1.2],
+            'control.goal.pos_range': 0.28,
+        })
+        web_override.update({
+            'web_viewer.map_frame_id': 'base_link',
+            'web_viewer.topic_name.goal': '/person_follower/target_pose',
+        })
 
     if planar_mode:
         for prefix, target in (
@@ -338,5 +375,8 @@ def generate_launch_description():
         DeclareLaunchArgument('web_host', default_value='0.0.0.0'),
         DeclareLaunchArgument('rosbag_dir', default_value='~/rosbag'),
         DeclareLaunchArgument('data_log_dir', default_value=''),
+        DeclareLaunchArgument('plugins_config', default_value=''),
+        DeclareLaunchArgument('local_follow_mode', default_value='false'),
+        DeclareLaunchArgument('odom_topic', default_value='/odom'),
         OpaqueFunction(function=launch_setup),
     ])

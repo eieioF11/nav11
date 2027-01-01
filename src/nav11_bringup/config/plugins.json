@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "slam_explorer",
+      "name": "自動探索 (Auto Explorer)",
+      "description": "フロンティア探索による自動マッピングプラグイン",
+      "enabled": true,
+      "viewers": [
+        "simple_slam",
+        "mpc_navigation"
+      ],
+      "launch": {
+        "kind": "slam_composable",
+        "auto_start": false,
+        "return_to_home": true,
+        "auto_save_map": false
+      },
+      "ui": {
+        "type": "explorer",
+        "default_visible": true
+      },
+      "ros": {
+        "detect_nodes": [
+          "frontier_explorer"
+        ],
+        "detect_service": "/slam_explorer/start",
+        "status_topic": "/slam_explorer/status",
+        "info_topic": "",
+        "image_compressed_topic": "",
+        "actions": [
+          {
+            "id": "start",
+            "label": "探索開始",
+            "service": "/slam_explorer/start",
+            "style": "primary"
+          },
+          {
+            "id": "stop",
+            "label": "探索停止",
+            "service": "/slam_explorer/stop",
+            "style": "danger"
+          },
+          {
+            "id": "pause",
+            "label": "一時停止",
+            "service": "/slam_explorer/pause",
+            "style": "default"
+          },
+          {
+            "id": "return_home",
+            "label": "帰還",
+            "service": "/slam_explorer/return_home",
+            "style": "default"
+          }
+        ]
+      }
+    },
+    {
+      "id": "person_follower",
+      "name": "人追従 (Person Follower)",
+      "description": "単眼カメラ人物検出・トラッキング + ローカルMPC障害物回避追従",
+      "enabled": false,
+      "viewers": [
+        "mpc_navigation"
+      ],
+      "launch": {
+        "kind": "include",
+        "package": "person_follower",
+        "launch_file": "launch/person_follow.launch.py",
+        "arguments": {
+          "launch_mpc": "false",
+          "launch_nav_web": "false",
+          "auto_start": "false",
+          "follow_distance": "1.7",
+          "detector_backend": "auto",
+          "onnx_model_path": ""
+        }
+      },
+      "ui": {
+        "type": "person_follower",
+        "default_visible": true
+      },
+      "ros": {
+        "detect_nodes": [
+          "person_follower_node"
+        ],
+        "detect_service": "/person_follower/start",
+        "status_topic": "/person_follower/status",
+        "info_topic": "/person_follower/info",
+        "image_compressed_topic": "/person_follower/debug_image/compressed",
+        "actions": [
+          {
+            "id": "start",
+            "label": "追従開始",
+            "service": "/person_follower/start",
+            "style": "primary"
+          },
+          {
+            "id": "stop",
+            "label": "追従停止",
+            "service": "/person_follower/stop",
+            "style": "danger"
+          },
+          {
+            "id": "relock",
+            "label": "再ロック",
+            "service": "/person_follower/relock",
+            "style": "default"
+          }
+        ]
+      }
+    }
+  ]
+}

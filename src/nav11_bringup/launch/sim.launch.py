@@ -73,7 +73,29 @@ def launch_setup(context, *args, **kwargs):
             )
         ]
 
-    valid = ', '.join(list(IGN_WORLDS.keys()) + ['mpc_3d'])
+    if sim_world == 'person_follow':
+        try:
+            pf_share = get_package_share_directory('person_follower')
+        except PackageNotFoundError as exc:
+            raise RuntimeError("Package 'person_follower' was not found.") from exc
+        return [
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(
+                    os.path.join(pf_share, 'launch', 'sim_person_follow_world.launch.py')
+                ),
+                launch_arguments={
+                    'headless': headless,
+                    'use_nvidia_gpu': use_nvidia_gpu,
+                    'person_mode': LaunchConfiguration('person_mode').perform(context),
+                    'walk_speed': LaunchConfiguration('walk_speed').perform(context),
+                    'wait_for_robot': LaunchConfiguration('wait_for_robot').perform(context),
+                    'lidar_topic': lidar_topic,
+                    'imu_topic': imu_topic,
+                }.items(),
+            )
+        ]
+
+    valid = ', '.join(list(IGN_WORLDS.keys()) + ['mpc_3d', 'person_follow'])
     raise ValueError(f"Unknown sim_world '{sim_world}'. Valid options: {valid}")
 
 
@@ -82,7 +104,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'sim_world',
             default_value='hilly_terrain',
-            description='Simulation world: hilly_terrain, forest_slam, rubicon_spot (ign_gazebo_sim), or mpc_3d (mpc_navigation).',
+            description='Simulation world: hilly_terrain, forest_slam, rubicon_spot (ign_gazebo_sim), mpc_3d (mpc_navigation), or person_follow (person_follower).',
         ),
         DeclareLaunchArgument(
             'robot_type',
@@ -103,5 +125,8 @@ def generate_launch_description():
         DeclareLaunchArgument('publish_sim_map', default_value='false'),
         DeclareLaunchArgument('lidar_topic', default_value='/sim/lidar/points'),
         DeclareLaunchArgument('imu_topic', default_value='/imu'),
+        DeclareLaunchArgument('person_mode', default_value='patrol'),
+        DeclareLaunchArgument('walk_speed', default_value='0.36'),
+        DeclareLaunchArgument('wait_for_robot', default_value='true'),
         OpaqueFunction(function=launch_setup),
     ])

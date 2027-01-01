@@ -17,6 +17,7 @@ nav11/
 └── src/
     ├── nav11_bringup/           # 統合 launch・パラメータ管理パッケージ (Git 管理対象)
     ├── slam_explorer/           # simple_slam 用 2D/2.5D 自動探索プラグイン (Git 管理対象)
+    ├── person_follower/         # 単眼カメラ人追従 + ローカル MPC 障害物回避パッケージ (Git 管理対象)
     │   ├── config/
     │   │   ├── nav/             # mpc_navigation / twist_switcher パラメータ
     │   │   ├── slam/            # simple_slam 実機パラメータ
@@ -291,4 +292,43 @@ ros2 service call /slam_explorer/start std_srvs/srv/Trigger "{}"        # 開始
 ros2 service call /slam_explorer/pause std_srvs/srv/Trigger "{}"        # 一時停止
 ros2 service call /slam_explorer/return_home std_srvs/srv/Trigger "{}"  # 手動でスタート地点へ帰還
 ros2 service call /slam_explorer/stop std_srvs/srv/Trigger "{}"         # 停止 & リセット
+```
+
+---
+
+## 7. 単眼カメラ人追従 (`person_follower`)
+
+単眼 RGB カメラによる人物検出・マルチ人トラッキング（カルマンフィルタ + HSV 外観 Re-ID + ターゲットロック）と、`mpc_navigation` のローカルプランナー（`mpc_path_planner` + `control`）を組み合わせて障害物を回避しながら人に追従します。  
+ローカル MPC を `base_link` 基準で動作させるため **SLAM / Localization 未起動でも単体で動作** し、そのまま **`launch_slam:=true` で人に追従しながら SLAM 地図生成** を行うこともできます。
+
+### シミュレーションでテスト（人が障害物の間を歩く専用ワールド）
+
+```bash
+# 1. SLAM / Localization なしで人追従のみテスト
+ros2 launch nav11_bringup person_follow.launch.py use_sim:=true
+
+# 2. 人に追従しながら simple_slam で地図作成 (WebViewer: http://localhost:8080)
+ros2 launch nav11_bringup person_follow.launch.py use_sim:=true launch_slam:=true
+
+# 3. 追従デバッグ映像の確認 (バウンディングボックス・Track ID・推定距離)
+ros2 run rqt_image_view rqt_image_view /person_follower/debug_image
+```
+
+### 実機での起動
+
+```bash
+ros2 launch nav11_bringup person_follow.launch.py \
+  use_sim:=false \
+  image_topic:=/camera/image_raw \
+  camera_info_topic:=/camera/camera_info \
+  points_topic:=/velodyne_points \
+  onnx_model_path:=/path/to/yolov8n.onnx  # 省略時は OpenCV HOG を使用
+```
+
+### 追従制御サービス
+
+```bash
+ros2 service call /person_follower/start std_srvs/srv/Trigger "{}"   # 追従開始
+ros2 service call /person_follower/stop std_srvs/srv/Trigger "{}"    # 追従停止
+ros2 service call /person_follower/relock std_srvs/srv/Trigger "{}"  # ターゲット再ロック
 ```

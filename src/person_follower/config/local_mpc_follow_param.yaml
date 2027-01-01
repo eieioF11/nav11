@@ -1,0 +1,120 @@
+# Local MPC configuration for SLAM-free / Localization-free person following.
+# Both mpc_path_planner_node and control_node operate purely in base_link frame
+# using live 3D LiDAR obstacle avoidance, so person following works seamlessly
+# whether SLAM/Localization is OFF or running concurrently to build a map.
+
+mpc_path_planner_node:
+  ros__parameters:
+    mpc_path_planner:
+      planner_type: "ilqr"       # "ilqr" or "mppi"
+      planning_period: 0.1
+      log_level: "INFO"
+      use_sub_goal: false        # Receive target directly from person_follower_node (no global planner required)
+      holonomic: false
+      motion_model: ""
+      num_threads: 4
+
+      xy_vel_time_constant: 0.05
+      theta_vel_time_constant: 0.05
+
+      min_vel: [-0.20, 0.0, -1.2]
+      max_vel: [0.55, 0.0, 1.2]
+
+      cost_map: true
+      min_cost_map_value: 0.25
+      max_cost_map_value: 0.95
+
+      tf_frame:
+        map_frame: "base_link"
+        robot_frame: "base_link"
+
+      topic_name:
+        pointcloud: "/velodyne_points"
+        map_pointcloud: ""       # Live scan only (no prior/SLAM map required)
+        target: "/person_follower/target_pose"
+        odom: "/odom"
+        opti_path: "mpc/opti_path"
+        sample_path: "mpc/sample_path"
+
+      robot_footprint:
+        enable: true
+        shape: "polygon"
+        radius: 0.45
+        points: "[[0.45, 0.38], [0.45, -0.38], [-0.45, -0.38], [-0.45, 0.38]]"
+
+      terrain:
+        resolution: 0.10
+        width: 14.0
+        height: 14.0
+        update_period: 0.15
+        robot_height: 0.8
+        ground_clearance: 0.12
+        max_step_height: 0.15
+        max_slope_deg: 25.0
+        inflation_radius: 0.38
+        slope_cost_weight: 0.15
+        unknown_cost: 0.0
+        z_window_below: 1.5
+        z_window_above: 2.0
+        aerial_mode: false
+        planar_mode: false
+
+      mpc:
+        T: 35
+        dt: 0.1
+        obstacle_cost: 10000.0
+        terminal_distance: 0.20
+        angle_normalization: true
+        weight:
+          state: [20.0, 0.0, 8.0, 220.0, 220.0, 40.0]
+          control: [8.0, 1.0, 8.0]
+          terminal: [15.0, 0.0, 8.0, 600.0, 600.0, 80.0]
+
+      mppi:
+        K: 400
+        J: 0.1
+        lambda: 50.0
+        alpha: 0.2
+        window_size: 5.0
+        lambda_auto_tuning: true
+        sigma: [0.05, 0.0001, 0.36]
+
+      ilqr:
+        max_iter: 15
+        reg_init: 1.0e-3
+        reg_factor: 10.0
+        reg_min: 1.0e-7
+        reg_max: 1000000.0
+        cost_tol: 1.0e-4
+        fd_eps: 1.0e-6
+        u_diff_weight: 18.0
+        yaw_stop_tol: 0.08
+
+control_node:
+  ros__parameters:
+    control:
+      tf_frame:
+        map_frame: "base_link"
+        robot_frame: "base_link"
+      topic_name:
+        odom: "/odom"
+        cmd_vel: "/auto/cmd_vel"
+      control_period: 0.02
+      use_3d: false
+      enable_altitude_control: false
+      log_level: "INFO"
+      min_vel: [-0.20, 0.0, -1.2]
+      max_vel: [0.55, 0.0, 1.2]
+      goal:
+        pos_range: 0.28
+        angle_range: 10.0
+        min_vel_range: 0.25
+        min_angular_range: 0.25
+
+twist_bridge_node:
+  ros__parameters:
+    twist_bridge:
+      topic_name:
+        input_twist: ["/auto/cmd_vel", "/manual/cmd_vel"]
+        output_twist: "/cmd_vel"
+      roop_rate: 0.02
