@@ -55,7 +55,9 @@ def launch_setup(context, *args, **kwargs):
     mpc_override = {
         'use_sim_time': use_sim_time,
         'mpc_path_planner.topic_name.pointcloud': pointcloud_topic,
-        'mpc_path_planner.topic_name.map_pointcloud': '' if local_follow_mode else map_pointcloud_topic,
+        'mpc_path_planner.topic_name.map_pointcloud': map_pointcloud_topic,
+        'mpc_path_planner.topic_name.local_target': '/person_follower/target_pose',
+        'mpc_path_planner.topic_name.odom': odom_topic,
         'mpc_path_planner.terrain.planar_mode': planar_mode,
     }
     if planner_type:
@@ -70,6 +72,7 @@ def launch_setup(context, *args, **kwargs):
 
     control_override = {
         'use_sim_time': use_sim_time,
+        'control.topic_name.odom': odom_topic,
         'control.use_3d': not planar_mode,
     }
 
@@ -88,38 +91,21 @@ def launch_setup(context, *args, **kwargs):
         'web_viewer.default_data_log_dir': data_log_dir,
         'web_viewer.plugins_config': plugins_config,
         'web_viewer.topic_name.pointcloud': pointcloud_topic,
-        'web_viewer.topic_name.map_pointcloud': '' if local_follow_mode else map_pointcloud_topic,
+        'web_viewer.topic_name.map_pointcloud': map_pointcloud_topic,
         'web_viewer.terrain.enable': True,
         'web_viewer.terrain.planar_mode': planar_mode,
     }
 
     if local_follow_mode:
-        # Local base_link MPC mode: obstacle-avoiding person following without requiring SLAM/Localization
+        # Hybrid mode: keep full map-frame global/sub_goal navigation (for Goal & Auto Explorer)
+        # while mpc_path_planner & control automatically switch to base_link when /person_follower/target_pose arrives.
         mpc_override.update({
-            'mpc_path_planner.use_sub_goal': False,
-            'mpc_path_planner.tf_frame.map_frame': 'base_link',
-            'mpc_path_planner.tf_frame.robot_frame': 'base_link',
-            'mpc_path_planner.topic_name.target': '/person_follower/target_pose',
-            'mpc_path_planner.topic_name.odom': odom_topic,
             'mpc_path_planner.min_vel': [-0.20, 0.0, -1.2],
             'mpc_path_planner.max_vel': [0.55, 0.0, 1.2],
-            'mpc_path_planner.terrain.resolution': 0.10,
-            'mpc_path_planner.terrain.width': 14.0,
-            'mpc_path_planner.terrain.height': 14.0,
-            'mpc_path_planner.terrain.inflation_radius': 0.38,
         })
         control_override.update({
-            'control.tf_frame.map_frame': 'base_link',
-            'control.tf_frame.robot_frame': 'base_link',
-            'control.topic_name.odom': odom_topic,
-            'control.use_3d': False,
             'control.min_vel': [-0.20, 0.0, -1.2],
             'control.max_vel': [0.55, 0.0, 1.2],
-            'control.goal.pos_range': 0.28,
-        })
-        web_override.update({
-            'web_viewer.map_frame_id': 'base_link',
-            'web_viewer.topic_name.goal': '/person_follower/target_pose',
         })
 
     if planar_mode:

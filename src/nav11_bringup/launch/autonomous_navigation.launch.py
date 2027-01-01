@@ -292,9 +292,11 @@ def launch_setup(context, *args, **kwargs):
     )
 
     # 3. Always-on mpc_navigation stack + WebViewer (:8081)
-    # When person_follower is enabled, run local base_link MPC with live LiDAR so it works with OR without SLAM/Localization.
+    # When person_follower is enabled, feed raw live LiDAR so local base_link obstacle avoidance works
+    # without SLAM/Localization, while still keeping /map_builder/global_map and /mpc_nav/sub_goal active
+    # so switching to SLAM Auto-Explorer or Set Goal works seamlessly in the same session.
     nav_cloud_topic = points_topic if enable_person_follower_bool else '/scan_matcher/out_points'
-    nav_map_topic = '' if enable_person_follower_bool else '/map_builder/global_map'
+    nav_map_topic = '/map_builder/global_map'
 
     if launch_nav:
         actions.append(

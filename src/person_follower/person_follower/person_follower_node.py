@@ -183,6 +183,9 @@ class PersonFollowerNode(Node):
         self._nav_active: bool = False
         self._current_status: str = "searching" if self.enabled else "stopped"
         self._auto_mode_sent: bool = False
+        self._global_cancelled: bool = False
+        self._start_wall_sec: float = -1e9
+        self._last_explorer_status: str = "idle"
         self._last_info_payload: dict = {
             "enabled": self.enabled,
             "status": self._current_status,
@@ -213,9 +216,15 @@ class PersonFollowerNode(Node):
         # Subscribers
         self.img_sub = self.create_subscription(Image, image_topic, self._on_image, sensor_qos)
         self.cam_info_sub = self.create_subscription(CameraInfo, cam_info_topic, self._on_camera_info, sensor_qos)
+        # Auto-yield to global goal / auto-explorer so target frames never conflict
+        self.global_goal_sub = self.create_subscription(PoseStamped, "/goal_pose", self._on_external_goal, 10)
+        self.explorer_status_sub = self.create_subscription(String, "/slam_explorer/status", self._on_explorer_status, 10)
 
-        # Service client & control services
+        # Service clients & control services
         self.planner_end_cli = self.create_client(Trigger, planner_end_srv)
+        self.sub_goal_end_cli = self.create_client(Trigger, "/mpc_nav/sub_goal_generator/end")
+        self.global_planner_end_cli = self.create_client(Trigger, "/mpc_nav/global_path_planning/end")
+        self.explorer_stop_cli = self.create_client(Trigger, "/slam_explorer/stop")
         self.start_srv = self.create_service(Trigger, "/person_follower/start", self._srv_start)
         self.stop_srv = self.create_service(Trigger, "/person_follower/stop", self._srv_stop)
         self.relock_srv = self.create_service(Trigger, "/person_follower/relock", self._srv_relock)
@@ -244,6 +253,39 @@ class PersonFollowerNode(Node):
             self.planner_end_cli.call_async(Trigger.Request())
         self._nav_active = False
 
+    def _cancel_global_navigation(self) -> None:
+        """Stop any active explorer / global path / sub-goal stream so base_link and map frames never fight."""
+        for cli in (self.explorer_stop_cli, self.sub_goal_end_cli, self.global_planner_end_cli):
+            if cli is not None and cli.service_is_ready():
+                cli.call_async(Trigger.Request())
+        self._global_cancelled = True
+
+    def _yield_to_external_nav(self, reason: str) -> None:
+        if not self.enabled:
+            return
+        self.enabled = False
+        self._nav_active = False
+        self.estimator.reset_filter()
+        self._current_status = "stopped"
+        self._publish_status_and_info()
+        self.get_logger().info(f"Person follower auto-stopped ({reason}); yielding control to global navigation.")
+
+    def _on_external_goal(self, _msg: PoseStamped) -> None:
+        if not self.enabled:
+            return
+        if (self._now_sec() - self._start_wall_sec) < 0.5:
+            return
+        self._yield_to_external_nav("received /goal_pose")
+
+    def _on_explorer_status(self, msg: String) -> None:
+        st = (msg.data or "").strip().lower()
+        prev = self._last_explorer_status
+        self._last_explorer_status = st
+        active_states = ("initializing", "exploring", "returning_home")
+        if self.enabled and st in active_states and prev not in active_states:
+            if (self._now_sec() - self._start_wall_sec) >= 1.0:
+                self._yield_to_external_nav(f"slam_explorer entered '{st}'")
+
     def _publish_status_and_info(self) -> None:
         st = String()
         st.data = self._current_status
@@ -259,6 +301,9 @@ class PersonFollowerNode(Node):
     def _srv_start(self, _req, res):
         self.enabled = True
         self._auto_mode_sent = False
+        self._global_cancelled = False
+        self._start_wall_sec = self._now_sec()
+        self._cancel_global_navigation()
         self._ensure_auto_mode()
         self._current_status = "searching"
         self._publish_status_and_info()
@@ -357,6 +402,8 @@ class PersonFollowerNode(Node):
         # Dispatch goal or safe stop to local MPC (mpc_path_planner + control)
         if follow_goal is not None:
             if follow_goal.should_move:
+                if not self._global_cancelled:
+                    self._cancel_global_navigation()
                 self._ensure_auto_mode()
                 self._publish_goal(follow_goal, msg.header.stamp)
                 self._nav_active = True
